@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Environment & Secrets
+.env
+!.env.example
+
+# Data & Index
+data/index/*
+!data/index/.gitkeep
+data/documents/pdfs/
+data/pdfs_backup/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test & Cache
+.pytest_cache/
+.cache/
+
+# Logs
+*.log
+
+# Screenshots
+*.png
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Docker
+docker-compose.override.yml

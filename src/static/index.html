@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAG 多智能体教学系统</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <!-- Marked.js for Markdown rendering -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <!-- Highlight.js for code syntax highlighting -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/styles/github-dark.min.css">
+    <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/highlight.min.js"></script>
+</head>
+<body>
+    <!-- ========== 顶部导航栏 ========== -->
+    <header class="top-bar">
+        <div class="logo">
+            <span class="logo-icon">🎓</span>
+            <span class="logo-text">RAG 多智能体教学系统</span>
+        </div>
+        <div class="status-indicators">
+            <span id="status-index" class="status-dot" title="索引状态">📚</span>
+            <span id="status-redis" class="status-dot" title="Redis">🧠</span>
+            <span id="status-model" class="status-label">qwen3.5-omni</span>
+        </div>
+    </header>
+
+    <div class="main-container">
+        <!-- ========== 侧边栏 ========== -->
+        <aside class="sidebar">
+            <!-- Agent 选择 -->
+            <section class="sidebar-section">
+                <h3>🤖 智能体选择</h3>
+                <div class="agent-selector">
+                    <button class="agent-btn active" data-agent="lecturer">
+                        <span class="agent-icon">👨‍🏫</span>
+                        <span>讲师 Agent</span>
+                        <small>知识讲解</small>
+                    </button>
+                    <button class="agent-btn" data-agent="coder">
+                        <span class="agent-icon">💻</span>
+                        <span>代码 Agent</span>
+                        <small>代码生成与执行</small>
+                    </button>
+                    <button class="agent-btn" data-agent="evaluator">
+                        <span class="agent-icon">📝</span>
+                        <span>测评 Agent</span>
+                        <small>习题与评分</small>
+                    </button>
+                </div>
+            </section>
+
+            <!-- 会话管理 -->
+            <section class="sidebar-section">
+                <h3>💬 会话管理</h3>
+                <div class="session-controls">
+                    <input type="text" id="session-id" class="session-input" value="default" placeholder="Session ID">
+                    <button id="btn-new-session" class="btn btn-sm">新建对话</button>
+                </div>
+            </section>
+
+            <!-- 系统状态 -->
+            <section class="sidebar-section">
+                <h3>📊 系统状态</h3>
+                <div id="system-status" class="status-card">
+                    <div class="stat-line"><span>索引状态</span><span id="stat-index">加载中...</span></div>
+                    <div class="stat-line"><span>Redis</span><span id="stat-redis">加载中...</span></div>
+                    <div class="stat-line"><span>Chunks</span><span id="stat-chunks">-</span></div>
+                </div>
+            </section>
+        </aside>
+
+        <!-- ========== 主内容区 ========== -->
+        <main class="content">
+            <!-- 功能 Tab -->
+            <div class="tab-bar">
+                <button class="tab-btn active" data-tab="chat">💬 对话</button>
+                <button class="tab-btn" data-tab="evaluate">⚖️ 评测</button>
+                <button class="tab-btn" data-tab="docs">📚 文档管理</button>
+                <button class="tab-btn" data-tab="profile">👤 用户档案</button>
+            </div>
+
+            <!-- Tab: 对话 -->
+            <div id="tab-chat" class="tab-content active">
+                <div id="chat-messages" class="chat-messages">
+                    <div class="welcome-message">
+                        <div class="welcome-icon">🎓</div>
+                        <h2>欢迎使用 RAG 多智能体教学系统</h2>
+                        <p>基于 LangGraph 构建，集知识检索、内容讲解、代码生成与习题测评于一体</p>
+                        <div class="quick-actions">
+                            <span>试试问我：</span>
+                            <button class="quick-btn" onclick="sendQuick('什么是软件工程？')">什么是软件工程？</button>
+                            <button class="quick-btn" onclick="sendQuick('请写一个Python排序算法')">Python排序算法</button>
+                            <button class="quick-btn" onclick="sendQuick('给我出几道软件测试的题目')">出测试题</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="chat-input-area">
+                    <div class="input-row">
+                        <select id="chat-agent-select" class="agent-select">
+                            <option value="">自动路由</option>
+                            <option value="lecturer">👨‍🏫 讲师</option>
+                            <option value="coder">💻 代码</option>
+                            <option value="evaluator">📝 测评</option>
+                        </select>
+                        <textarea id="chat-input" class="chat-input" placeholder="输入你的问题..." rows="2"></textarea>
+                        <button id="btn-send" class="btn btn-primary">发送</button>
+                    </div>
+                    <div class="input-hint">Enter 发送  |  Shift+Enter 换行  |  知识库自动检索</div>
+                </div>
+            </div>
+
+            <!-- Tab: 评测 -->
+            <div id="tab-evaluate" class="tab-content">
+                <div class="panel">
+                    <h3>⚖️ LLM-Judge 自动评测</h3>
+                    <div class="form-group">
+                        <label>原始问题</label>
+                        <textarea id="eval-query" class="form-input" rows="2" placeholder="用户提出的问题..."></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>Agent 回答</label>
+                        <textarea id="eval-response" class="form-input" rows="5" placeholder="需要评测的回答内容..."></textarea>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Agent 类型</label>
+                            <select id="eval-agent-type" class="form-select">
+                                <option value="lecturer">讲师</option>
+                                <option value="coder">代码</option>
+                                <option value="evaluator">测评</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>&nbsp;</label>
+                            <button id="btn-evaluate" class="btn btn-primary">开始评测</button>
+                        </div>
+                    </div>
+                    <div id="eval-result" class="eval-result hidden">
+                        <div class="eval-overall"></div>
+                        <div class="eval-dimensions"></div>
+                        <div class="eval-summary"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab: 文档管理 -->
+            <div id="tab-docs" class="tab-content">
+                <div class="panel">
+                    <h3>📚 文档索引管理</h3>
+                    <div class="docs-status" id="docs-status">
+                        <div class="loading">加载索引状态...</div>
+                    </div>
+                    <div class="docs-actions">
+                        <button id="btn-build-index" class="btn btn-primary">🔄 重建索引</button>
+                        <span class="hint">将扫描 data/documents/ 目录下的所有文档</span>
+                    </div>
+                    <div id="build-progress" class="build-progress hidden"></div>
+                </div>
+            </div>
+
+            <!-- Tab: 用户档案 -->
+            <div id="tab-profile" class="tab-content">
+                <div class="panel">
+                    <h3>👤 用户学习档案</h3>
+                    <div class="form-row">
+                        <input type="text" id="profile-user-id" class="form-input" placeholder="输入用户 ID...">
+                        <button id="btn-load-profile" class="btn btn-primary">查询</button>
+                    </div>
+                    <div id="profile-result" class="profile-result hidden"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>

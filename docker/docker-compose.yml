@@ -1,0 +1,94 @@
+# ============================================================
+# RAG Multi-Agent Teaching System — Docker Compose
+# ============================================================
+#
+# Usage:
+#   docker-compose up -d          # Start all services
+#   docker-compose down           # Stop all services
+#   docker-compose logs -f app    # Follow app logs
+#   docker-compose build          # Rebuild images
+#
+# Services:
+#   - app:   FastAPI teaching system (port 8000)
+#   - redis: Session & user memory storage (port 6379)
+# ============================================================
+
+version: "3.8"
+
+services:
+  # ---- Application ----
+  app:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: rag-teaching-app
+    ports:
+      - "8000:8000"
+    environment:
+      # LLM Configuration
+      - LLM_PROVIDER=${LLM_PROVIDER:-openai}
+      - LLM_MODEL=${LLM_MODEL:-gpt-4o}
+      - LLM_API_KEY=${LLM_API_KEY}
+      - LLM_BASE_URL=${LLM_BASE_URL:-}
+      # Embedding Configuration
+      - EMBEDDING_PROVIDER=${EMBEDDING_PROVIDER:-openai}
+      - EMBEDDING_MODEL=${EMBEDDING_MODEL:-text-embedding-3-small}
+      # Redis Configuration
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-}
+      - REDIS_DB=${REDIS_DB:-0}
+      # Session Configuration
+      - SESSION_TTL=${SESSION_TTL:-1800}
+      # Index Configuration
+      - DATA_DIR=/app/data/documents
+      - INDEX_DIR=/app/data/index
+      # Server Configuration
+      - HOST=0.0.0.0
+      - PORT=8000
+      - DEBUG=${DEBUG:-false}
+    volumes:
+      # Mount data directories for persistence
+      - ../data/documents:/app/data/documents:ro
+      - index_data:/app/data/index
+      # Mount .env for configuration
+      - ../.env:/app/.env:ro
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - teaching-network
+
+  # ---- Redis ----
+  redis:
+    image: redis:7-alpine
+    container_name: rag-teaching-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: >
+      redis-server
+      --appendonly yes
+      --requirepass ${REDIS_PASSWORD:-}
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - teaching-network
+
+# ---- Volumes ----
+volumes:
+  index_data:
+    driver: local
+  redis_data:
+    driver: local
+
+# ---- Networks ----
+networks:
+  teaching-network:
+    driver: bridge
